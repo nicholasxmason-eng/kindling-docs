@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feature Adoption Audit — Quarterzip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: #e5e5e5; border-radius: 999px; outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 999px; background: #f59e0b; cursor: pointer; }
+    input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 999px; background: #f59e0b; cursor: pointer; border: none; }
+    .bar-grow { transition: height .3s ease; }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900">
+  <div class="max-w-4xl mx-auto px-6 py-12">
+    <div class="mb-10">
+      <div class="text-xs uppercase tracking-widest text-amber-600 font-semibold mb-2">Quarterzip — feature adoption audit</div>
+      <h1 class="text-4xl md:text-5xl font-semibold leading-tight tracking-tight">Find the zombie features in your product.</h1>
+      <p class="mt-3 text-neutral-600 max-w-2xl">The features your customers paid for but never use — and where to start reviving them.</p>
+    </div>
+
+    <div id="stepper" class="flex items-center gap-2 mb-8"></div>
+
+    <div class="bg-white border border-neutral-200 rounded-2xl p-6 md:p-8">
+      <div id="stepBody"></div>
+
+      <div class="flex items-center justify-between mt-8 pt-6 border-t border-neutral-100">
+        <button id="backBtn" class="text-sm text-neutral-500 hover:text-neutral-900 inline-flex items-center gap-1 disabled:opacity-30">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          Back
+        </button>
+        <button id="nextBtn" class="px-5 py-2.5 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 inline-flex items-center gap-2 disabled:opacity-40">
+          <span id="nextLabel">Next</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SEGMENTS = ["Self-serve users", "SMB customers", "Mid-market", "Enterprise", "Power users", "New signups"];
+    const TIERS = [
+      { id: "core", label: "Core", weight: 1.0 },
+      { id: "secondary", label: "Secondary", weight: 0.6 },
+      { id: "advanced", label: "Advanced", weight: 0.35 },
+    ];
+    const STEPS_FA = ["Features", "Adoption", "Segments", "Scale", "Result"];
+    const ZOMBIE_THRESHOLD = 30;
+
+    const state = {
+      step: 0,
+      features: [
+        { name: "Onboarding workflow", adoption: 62, tier: "core" },
+        { name: "Reporting dashboard", adoption: 28, tier: "core" },
+        { name: "Integrations hub", adoption: 12, tier: "secondary" },
+        { name: "Automation rules", adoption: 8, tier: "advanced" },
+      ],
+      segments: ["Self-serve users", "SMB customers"],
+      scale: { customers: 500, acv: 25000 },
+      submitted: false,
+      email: "",
+    };
+
+    function fmt(n) {
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+      return "$" + Math.round(n).toLocaleString();
+    }
+
+    function analyse() {
+      const arr = state.scale.customers * state.scale.acv;
+      const zombies = state.features.filter((f) => f.adoption < ZOMBIE_THRESHOLD);
+      const healthy = state.features.filter((f) => f.adoption >= ZOMBIE_THRESHOLD);
+      const meanAdoption = state.features.reduce((a, f) => a + f.adoption, 0) / Math.max(1, state.features.length);
+      const tierWeight = (id) => (TIERS.find((t) => t.id === id) || { weight: 0.5 }).weight;
+      const zombieROI = zombies.slice().sort((a, b) => tierWeight(b.tier) - tierWeight(a.tier)).slice(0, 3).map((f) => {
+        const lift = Math.min(55, 75 - f.adoption);
+        const value = arr * (lift / 100) * tierWeight(f.tier) * 0.18;
+        return Object.assign({}, f, { lift, value });
+      });
+      const totalROI = zombieROI.reduce((a, z) => a + z.value, 0);
+      return { arr, zombies, healthy, meanAdoption, zombieROI, totalROI };
+    }
+
+    function renderStepper() {
+      const el = document.getElementById("stepper");
+      el.innerHTML = "";
+      STEPS_FA.forEach((s, i) => {
+        const node = document.createElement("div");
+        node.className = "flex items-center gap-2 flex-1";
+        const inner = document.createElement("div");
+        inner.className = "flex items-center gap-2 " + (i === state.step ? "" : "opacity-50");
+        const circle = document.createElement("div");
+        circle.className = "w-7 h-7 rounded-full text-xs font-semibold flex items-center justify-center " +
+          (i < state.step ? "bg-emerald-500 text-white" : i === state.step ? "bg-neutral-900 text-white" : "bg-neutral-200 text-neutral-600");
+        circle.innerHTML = i < state.step
+          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+          : (i + 1);
+        inner.appendChild(circle);
+        const lbl = document.createElement("div");
+        lbl.className = "text-xs font-medium hidden sm:block";
+        lbl.textContent = s;
+        inner.appendChild(lbl);
+        node.appendChild(inner);
+        if (i < STEPS_FA.length - 1) {
+          const sep = document.createElement("div");
+          sep.className = "flex-1 h-px bg-neutral-200";
+          node.appendChild(sep);
+        }
+        el.appendChild(node);
+      });
+    }
+
+    function canAdvance() {
+      if (state.step === 0) return state.features.length >= 2;
+      if (state.step === 2) return state.segments.length >= 1;
+      if (state.step === 3) return state.scale.customers > 0 && state.scale.acv > 0;
+      return true;
+    }
+
+    function renderStep() {
+      const body = document.getElementById("stepBody");
+      const back = document.getElementById("backBtn");
+      const next = document.getElementById("nextBtn");
+      const nextLabel = document.getElementById("nextLabel");
+
+      back.disabled = state.step === 0;
+      next.disabled = !canAdvance();
+
+      if (state.step < STEPS_FA.length - 1) {
+        nextLabel.textContent = state.step === STEPS_FA.length - 2 ? "See result" : "Next";
+        next.classList.remove("hidden");
+      } else {
+        next.classList.add("hidden");
+      }
+
+      if (state.step === 0) renderStep0(body);
+      else if (state.step === 1) renderStep1(body);
+      else if (state.step === 2) renderStep2(body);
+      else if (state.step === 3) renderStep3(body);
+      else renderStep4(body);
+    }
+
+    function renderStep0(body) {
+      body.innerHTML = `
+        <div class="font-semibold text-lg mb-1">List up to 10 features</div>
+        <div class="text-sm text-neutral-500 mb-5">The product surfaces you sold the customer on. Two minimum.</div>
+        <div id="featList" class="space-y-2 mb-4"></div>
+        <div id="addRow" class="flex gap-2"></div>
+      `;
+      const list = body.querySelector("#featList");
+      state.features.forEach((f, i) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-2 px-3 py-2 bg-neutral-50 rounded-lg";
+        row.innerHTML = `<input value="${f.name.replace(/"/g, '&quot;')}" class="flex-1 bg-transparent focus:outline-none" data-i="${i}" />
+          <button class="text-neutral-400 hover:text-rose-500 p-1" data-rm="${i}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>`;
+        list.appendChild(row);
+      });
+      list.querySelectorAll("input").forEach((inp) => {
+        inp.addEventListener("input", (e) => {
+          state.features[+e.target.dataset.i].name = e.target.value;
+        });
+      });
+      list.querySelectorAll("button[data-rm]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.features.splice(+btn.dataset.rm, 1);
+          renderStep();
+        });
+      });
+      const addRow = body.querySelector("#addRow");
+      if (state.features.length < 10) {
+        addRow.innerHTML = `<input id="addInput" placeholder="e.g. Slack integration" class="flex-1 px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <button id="addBtn" class="px-4 py-2 bg-neutral-900 text-white rounded-lg inline-flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            Add
+          </button>`;
+        const inp = body.querySelector("#addInput");
+        const btn = body.querySelector("#addBtn");
+        function add() {
+          const v = inp.value.trim();
+          if (!v) return;
+          state.features.push({ name: v, adoption: 30, tier: "secondary" });
+          renderStep();
+        }
+        btn.addEventListener("click", add);
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+      }
+      document.getElementById("nextBtn").disabled = !canAdvance();
+    }
+
+    function renderStep1(body) {
+      body.innerHTML = `
+        <div class="font-semibold text-lg mb-1">Estimate adoption per feature</div>
+        <div class="text-sm text-neutral-500 mb-5">Gut-feel percentage of paying customers who actively use each.</div>
+        <div id="adoptList" class="space-y-5"></div>
+      `;
+      const list = body.querySelector("#adoptList");
+      state.features.forEach((f, i) => {
+        const row = document.createElement("div");
+        row.innerHTML = `
+          <div class="flex items-baseline justify-between mb-1">
+            <div class="font-medium text-sm">${f.name}</div>
+            <div class="tabular-nums font-semibold" id="ao-${i}">${f.adoption}%</div>
+          </div>
+          <input type="range" min="0" max="100" value="${f.adoption}" data-i="${i}" />
+          <div class="flex justify-between text-[10px] text-neutral-400 mt-0.5">
+            <span>Zombie zone</span><span class="text-amber-600">${ZOMBIE_THRESHOLD}%</span><span>Fully adopted</span>
+          </div>`;
+        list.appendChild(row);
+      });
+      list.querySelectorAll("input[type=range]").forEach((r) => {
+        r.addEventListener("input", (e) => {
+          const i = +e.target.dataset.i;
+          state.features[i].adoption = +e.target.value;
+          document.getElementById("ao-" + i).textContent = e.target.value + "%";
+        });
+      });
+    }
+
+    function renderStep2(body) {
+      body.innerHTML = `
+        <div class="font-semibold text-lg mb-1">Which customer segments matter most?</div>
+        <div class="text-sm text-neutral-500 mb-5">Pick all that apply. We benchmark adoption per segment.</div>
+        <div id="segWrap" class="flex flex-wrap gap-2"></div>
+      `;
+      const wrap = body.querySelector("#segWrap");
+      function paint() {
+        wrap.innerHTML = "";
+        SEGMENTS.forEach((s) => {
+          const on = state.segments.includes(s);
+          const btn = document.createElement("button");
+          btn.className = "px-4 py-2 rounded-full border text-sm font-medium transition " +
+            (on ? "bg-neutral-900 text-white border-neutral-900" : "bg-white text-neutral-700 border-neutral-300 hover:border-neutral-500");
+          btn.textContent = s;
+          btn.onclick = () => {
+            if (on) state.segments = state.segments.filter((x) => x !== s);
+            else state.segments = state.segments.concat([s]);
+            paint();
+            document.getElementById("nextBtn").disabled = !canAdvance();
+          };
+          wrap.appendChild(btn);
+        });
+      }
+      paint();
+    }
+
+    function renderStep3(body) {
+      body.innerHTML = `
+        <div class="font-semibold text-lg mb-1">Your scale</div>
+        <div class="text-sm text-neutral-500 mb-5">Used to size the dollar opportunity behind each zombie feature.</div>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="text-sm font-medium block mb-1">Active paying customers</label>
+            <input id="custInput" type="number" value="${state.scale.customers}" class="w-full px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="text-sm font-medium block mb-1">Average ACV (USD)</label>
+            <input id="acvInput" type="number" value="${state.scale.acv}" class="w-full px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+        <div class="mt-4 text-sm text-neutral-500">Estimated ARR: <span class="font-semibold text-neutral-900" id="arrOut">${fmt(state.scale.customers * state.scale.acv)}</span></div>
+      `;
+      function refresh() {
+        document.getElementById("arrOut").textContent = fmt(state.scale.customers * state.scale.acv);
+      }
+      body.querySelector("#custInput").addEventListener("input", (e) => { state.scale.customers = +e.target.value || 0; refresh(); });
+      body.querySelector("#acvInput").addEventListener("input", (e) => { state.scale.acv = +e.target.value || 0; refresh(); });
+    }
+
+    function renderStep4(body) {
+      const a = analyse();
+      const maxFeat = Math.max(40, ...state.features.map((f) => f.adoption));
+      body.innerHTML = `
+        <div class="space-y-6">
+          <div class="bg-neutral-900 text-white rounded-xl p-6 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-40 h-40 bg-amber-500 opacity-10 blur-3xl rounded-full"></div>
+            <div class="flex items-center gap-2 text-xs uppercase tracking-widest text-amber-400 font-semibold mb-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M8 20v2h8v-2"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/></svg>
+              Zombie features detected
+            </div>
+            <div class="text-6xl font-semibold tabular-nums leading-none">${a.zombies.length}</div>
+            <div class="mt-2 text-neutral-400 text-sm">Of ${state.features.length} features, ${a.zombies.length} sit below ${ZOMBIE_THRESHOLD}% adoption. Mean adoption across the set: ${Math.round(a.meanAdoption)}%.</div>
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <div class="bg-white/5 rounded-lg p-3">
+                <div class="text-xs text-neutral-400 mb-1">Healthy features</div>
+                <div class="text-xl font-semibold">${a.healthy.length}</div>
+              </div>
+              <div class="bg-white/5 rounded-lg p-3">
+                <div class="text-xs text-neutral-400 mb-1">Top-3 revival ROI</div>
+                <div class="text-xl font-semibold tabular-nums">${fmt(a.totalROI)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-neutral-200 rounded-xl p-5">
+            <div class="text-sm font-semibold mb-3">Adoption per feature</div>
+            <div class="flex items-end justify-around h-48 gap-2 border-b border-neutral-200">
+              ${state.features.map((f) => `
+                <div class="flex flex-col items-center gap-2 flex-1 min-w-0">
+                  <div class="text-xs tabular-nums">${f.adoption}%</div>
+                  <div class="bar-grow w-full max-w-[60px] rounded-t-md ${f.adoption < ZOMBIE_THRESHOLD ? 'bg-rose-500' : 'bg-amber-500'}" style="height: ${(f.adoption / maxFeat) * 100}%"></div>
+                  <div class="text-[10px] text-neutral-500 truncate w-full text-center" title="${f.name}">${f.name.length > 14 ? f.name.slice(0, 12) + "…" : f.name}</div>
+                </div>`).join("")}
+            </div>
+          </div>
+
+          <div class="bg-white border border-neutral-200 rounded-xl p-5">
+            <div class="flex items-center gap-2 text-sm font-semibold mb-3">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+              Where to start
+            </div>
+            ${a.zombieROI.length === 0
+              ? '<div class="text-sm text-neutral-500">No zombies detected. Your product is in the top decile.</div>'
+              : a.zombieROI.map((z) => `
+                  <div class="flex items-start gap-3 p-3 bg-neutral-50 rounded-lg mb-2">
+                    <div class="text-rose-500 mt-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M8 20v2h8v-2"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/></svg>
+                    </div>
+                    <div class="flex-1">
+                      <div class="flex items-baseline justify-between flex-wrap gap-2">
+                        <div class="font-medium">${z.name}</div>
+                        <div class="text-sm tabular-nums text-neutral-700">${fmt(z.value)} <span class="text-neutral-400">opportunity</span></div>
+                      </div>
+                      <div class="text-xs text-neutral-500 mt-1">${z.adoption}% adoption today. Move to ${Math.min(100, z.adoption + z.lift)}% with proactive activation. Tier: <span class="font-medium text-neutral-700">${z.tier}</span></div>
+                    </div>
+                  </div>`).join("")}
+          </div>
+
+          <div id="gateBlock" class="bg-amber-50 border border-amber-200 rounded-xl p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="p-2 bg-amber-500 rounded-lg text-white">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              </div>
+              <div>
+                <div class="font-semibold">Get the full playbook</div>
+                <div class="text-sm text-neutral-600">Per-zombie activation recs, segment benchmarks, and the bridge to Quarterzip's activation layer.</div>
+              </div>
+            </div>
+            <form id="gateForm" class="flex gap-2">
+              <input id="gateEmail" type="email" required placeholder="you@company.com" class="flex-1 px-4 py-3 rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="submit" class="px-5 py-3 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 inline-flex items-center gap-2">Send playbook
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </form>
+          </div>
+
+          <button id="restartBtn" class="text-sm text-neutral-500 hover:text-neutral-900 underline underline-offset-4">Start over</button>
+        </div>
+      `;
+      body.querySelector("#gateForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const email = body.querySelector("#gateEmail").value;
+        if (!email.includes("@")) return;
+        body.querySelector("#gateBlock").innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="p-2 bg-emerald-500 rounded-lg text-white">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold">Playbook on its way.</div>
+              <div class="text-sm text-neutral-600">Check ${email} in the next minute.</div>
+            </div>
+          </div>`;
+      });
+      body.querySelector("#restartBtn").addEventListener("click", () => {
+        state.step = 0; renderAll();
+      });
+    }
+
+    function renderAll() { renderStepper(); renderStep(); }
+
+    document.getElementById("backBtn").addEventListener("click", () => {
+      if (state.step > 0) { state.step--; renderAll(); }
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (canAdvance() && state.step < STEPS_FA.length - 1) { state.step++; renderAll(); }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

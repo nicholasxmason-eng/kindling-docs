@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NRR Leakage Calculator — Quarterzip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: #e5e5e5; border-radius: 999px; outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 999px; background: #f59e0b; cursor: pointer; }
+    input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 999px; background: #f59e0b; cursor: pointer; border: none; }
+    .bar { transition: height .25s ease, background-color .25s ease; }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900">
+  <div class="max-w-5xl mx-auto px-6 py-12">
+    <div class="mb-10">
+      <div class="text-xs uppercase tracking-widest text-amber-600 font-semibold mb-2">Quarterzip — NRR leakage calculator</div>
+      <h1 class="text-4xl md:text-5xl font-semibold leading-tight tracking-tight">What is poor activation costing you in NRR?</h1>
+      <p class="mt-3 text-neutral-600 max-w-2xl">Three sliders and a defensible dollar figure for the revenue hiding in your inactive customers. Under a minute.</p>
+    </div>
+
+    <div class="grid md:grid-cols-5 gap-6">
+      <div class="md:col-span-2 bg-white border border-neutral-200 rounded-2xl p-6 space-y-8">
+        <div>
+          <label class="block text-sm font-medium mb-3">Company size</label>
+          <div id="bands" class="grid grid-cols-3 gap-2"></div>
+          <div class="mt-2 text-xs text-neutral-500">Inferred ACV band: <span id="acvBand">$25K</span></div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between mb-2"><label class="text-sm font-medium">Active seat estimate</label><span class="text-2xl font-semibold tabular-nums" id="activeOut">45%</span></div>
+          <input id="activeInput" type="range" min="0" max="100" value="45" />
+          <div class="flex justify-between text-xs text-neutral-500 mt-1"><span>0%</span><span>Apollo benchmark: 57%</span><span>100%</span></div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between mb-2"><label class="text-sm font-medium">Current NRR</label><span class="text-2xl font-semibold tabular-nums" id="nrrOut">102%</span></div>
+          <input id="nrrInput" type="range" min="80" max="130" value="102" />
+          <div class="flex justify-between text-xs text-neutral-500 mt-1"><span>80%</span><span>Industry: 110%</span><span>130%</span></div>
+        </div>
+      </div>
+
+      <div class="md:col-span-3 space-y-6">
+        <div class="bg-neutral-900 text-white rounded-2xl p-8 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-32 h-32 bg-amber-500 opacity-10 blur-3xl rounded-full"></div>
+          <div class="text-xs uppercase tracking-widest text-amber-400 font-semibold mb-2">Annualised NRR leakage</div>
+          <div class="text-6xl md:text-7xl font-semibold tracking-tight tabular-nums" id="leakBig">$4.2M</div>
+          <div class="mt-3 text-neutral-400 text-sm">Projected on <span id="arrOut">$12.5M</span> ARR. Inactive licence drag plus NRR gap to industry benchmark.</div>
+          <div class="grid grid-cols-2 gap-4 mt-6">
+            <div class="bg-white/5 rounded-lg p-4">
+              <div class="text-xs text-neutral-400 mb-1">Inactive licence drag</div>
+              <div class="text-xl font-semibold tabular-nums" id="dragOut">$2.2M</div>
+            </div>
+            <div class="bg-white/5 rounded-lg p-4">
+              <div class="text-xs text-neutral-400 mb-1">NRR uplift opportunity</div>
+              <div class="text-xl font-semibold tabular-nums" id="upliftOut">$1.6M</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-neutral-200 rounded-2xl p-6">
+          <div class="text-sm font-medium mb-4">Current vs with activation</div>
+          <div class="flex items-end justify-around h-48 border-b border-neutral-200" id="chart">
+            <div class="flex flex-col items-center gap-2 w-1/4">
+              <div class="text-xs tabular-nums" id="chartTodayLabel">102%</div>
+              <div class="w-full max-w-[80px] bar bg-neutral-500 rounded-t-md" id="chartToday" style="height: 60%"></div>
+              <div class="text-xs text-neutral-500">Today</div>
+            </div>
+            <div class="flex flex-col items-center gap-2 w-1/4">
+              <div class="text-xs tabular-nums">110%</div>
+              <div class="w-full max-w-[80px] bar bg-neutral-300 rounded-t-md" style="height: 70%"></div>
+              <div class="text-xs text-neutral-500">Industry</div>
+            </div>
+            <div class="flex flex-col items-center gap-2 w-1/4">
+              <div class="text-xs tabular-nums" id="chartProjLabel">115%</div>
+              <div class="w-full max-w-[80px] bar bg-amber-500 rounded-t-md" id="chartProj" style="height: 85%"></div>
+              <div class="text-xs text-neutral-500">With activation</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6" id="gateBlock">
+          <div class="flex items-start gap-3 mb-4">
+            <div class="p-2 bg-amber-500 rounded-lg text-white">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold">Get the full report</div>
+              <div class="text-sm text-neutral-600">NRR uplift breakdown, 12-month ARR impact, delta to benchmark, and the bridge to Quarterzip.</div>
+            </div>
+          </div>
+          <form id="gateForm" class="flex gap-2">
+            <input id="gateEmail" type="email" required placeholder="you@company.com" class="flex-1 px-4 py-3 rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button type="submit" class="px-5 py-3 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 inline-flex items-center gap-2">Send report
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-10 text-xs text-neutral-500 max-w-3xl">
+      Methodology: ARR estimated from inferred ACV band × customer count. Inactive licence drag = ARR × inactive seat ratio × 0.32. NRR uplift = ARR × gap to 115% benchmark. Outputs are directional, not contracted.
+    </div>
+  </div>
+
+  <script>
+    const SIZE_BANDS = [
+      { id: "small", label: "Small", range: "<100 customers", customers: 50, acv: 5000 },
+      { id: "mid", label: "Mid", range: "100–1,000", customers: 500, acv: 25000 },
+      { id: "large", label: "Large", range: "1,000+", customers: 2500, acv: 75000 },
+    ];
+    let bandIdx = 1;
+
+    function fmt(n) {
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+      return "$" + Math.round(n).toLocaleString();
+    }
+
+    function renderBands() {
+      const el = document.getElementById("bands");
+      el.innerHTML = "";
+      SIZE_BANDS.forEach((b, i) => {
+        const btn = document.createElement("button");
+        btn.className = "text-left rounded-lg border px-3 py-3 transition " +
+          (i === bandIdx ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white hover:border-neutral-400");
+        btn.innerHTML = `<div class="text-sm font-semibold">${b.label}</div><div class="text-xs ${i === bandIdx ? 'text-neutral-300' : 'text-neutral-500'}">${b.range}</div>`;
+        btn.onclick = () => { bandIdx = i; renderBands(); recalc(); };
+        el.appendChild(btn);
+      });
+      document.getElementById("acvBand").textContent = fmt(SIZE_BANDS[bandIdx].acv);
+    }
+
+    function recalc() {
+      const band = SIZE_BANDS[bandIdx];
+      const activeSeat = +document.getElementById("activeInput").value;
+      const currentNRR = +document.getElementById("nrrInput").value;
+      document.getElementById("activeOut").textContent = activeSeat + "%";
+      document.getElementById("nrrOut").textContent = currentNRR + "%";
+
+      const arr = band.customers * band.acv;
+      const inactivePct = (100 - activeSeat) / 100;
+      const licenceDrag = arr * inactivePct * 0.32;
+      const benchmarkNRR = 115;
+      const nrrGap = Math.max(0, benchmarkNRR - currentNRR);
+      const nrrUplift = arr * (nrrGap / 100);
+      const totalLeak = licenceDrag + nrrUplift;
+      const projectedNRR = Math.min(130, currentNRR + nrrGap * 0.7);
+
+      document.getElementById("leakBig").textContent = fmt(totalLeak);
+      document.getElementById("arrOut").textContent = fmt(arr);
+      document.getElementById("dragOut").textContent = fmt(licenceDrag);
+      document.getElementById("upliftOut").textContent = fmt(nrrUplift);
+
+      // Chart bars (mapped 80–130 to 0–100% height)
+      const map = (v) => Math.max(0, Math.min(100, ((v - 80) / 50) * 100));
+      document.getElementById("chartToday").style.height = map(currentNRR) + "%";
+      document.getElementById("chartTodayLabel").textContent = currentNRR + "%";
+      document.getElementById("chartProj").style.height = map(projectedNRR) + "%";
+      document.getElementById("chartProjLabel").textContent = Math.round(projectedNRR) + "%";
+    }
+
+    document.getElementById("activeInput").addEventListener("input", recalc);
+    document.getElementById("nrrInput").addEventListener("input", recalc);
+    document.getElementById("gateForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("gateEmail").value;
+      if (!email.includes("@")) return;
+      document.getElementById("gateBlock").innerHTML = `
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-emerald-500 rounded-lg text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <div>
+            <div class="font-semibold">Report on its way.</div>
+            <div class="text-sm text-neutral-600">Check ${email} in the next minute.</div>
+          </div>
+        </div>`;
+    });
+
+    renderBands();
+    recalc();
+  </script>
+</body>
+</html>

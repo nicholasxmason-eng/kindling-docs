@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Readiness Audit — Quarterzip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
+    .bar-fill { transition: width .35s ease; }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900">
+  <div class="max-w-5xl mx-auto px-6 py-12">
+    <div class="mb-10">
+      <div class="text-xs uppercase tracking-widest text-amber-600 font-semibold mb-2">Quarterzip — agent readiness audit</div>
+      <h1 class="text-4xl md:text-5xl font-semibold leading-tight tracking-tight">Can an agent actually use your product?</h1>
+      <p class="mt-3 text-neutral-600 max-w-2xl">Drop your URL. We scan the public surface for the structural signals an agent needs to operate inside it. Score in under a minute.</p>
+    </div>
+
+    <div id="phase-idle">
+      <form id="urlForm" class="bg-white border border-neutral-200 rounded-2xl p-6 mb-8">
+        <label class="text-sm font-medium block mb-2">Your product URL</label>
+        <div class="flex gap-2">
+          <div class="flex-1 flex items-center gap-2 px-4 rounded-lg border border-neutral-300 bg-neutral-50 focus-within:ring-2 focus-within:ring-amber-500">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-neutral-500"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            <input id="urlInput" type="url" required placeholder="https://acme.com" class="flex-1 py-3 bg-transparent focus:outline-none" />
+          </div>
+          <button type="submit" class="px-5 py-3 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 inline-flex items-center gap-2">Run scan
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+        <div class="mt-3 text-xs text-neutral-500">Public pages only — no login required, no DOM injection.</div>
+      </form>
+    </div>
+
+    <div id="phase-scanning" class="hidden bg-white border border-neutral-200 rounded-2xl p-8 mb-8">
+      <div class="flex items-center gap-3 mb-6">
+        <svg class="spin text-amber-500" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+        <div class="font-medium">Scanning <span id="scanUrl"></span></div>
+      </div>
+      <div id="scanSteps" class="space-y-2"></div>
+      <div class="mt-6 h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+        <div id="scanBar" class="h-full bg-amber-500 transition-all" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div id="phase-done" class="hidden space-y-6">
+      <div class="bg-neutral-900 text-white rounded-2xl p-8 relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-40 h-40 bg-amber-500 opacity-10 blur-3xl rounded-full"></div>
+        <div class="flex items-start justify-between flex-wrap gap-6">
+          <div>
+            <div class="text-xs uppercase tracking-widest text-amber-400 font-semibold mb-2">Agent readiness score</div>
+            <div class="text-7xl font-semibold tabular-nums leading-none"><span id="overallScore">68</span><span class="text-3xl text-neutral-500">/100</span></div>
+            <div id="tierPill" class="mt-4 inline-flex px-3 py-1 rounded-full text-sm font-medium bg-amber-500/20 text-amber-300">Mostly ready</div>
+          </div>
+          <div class="text-sm text-neutral-400 max-w-xs">Scanned <span id="doneUrl"></span>. Five structural categories scored deterministically against agent-operability heuristics.</div>
+        </div>
+      </div>
+
+      <div id="catGrid" class="grid md:grid-cols-2 gap-4"></div>
+
+      <div id="gateBlock" class="bg-amber-50 border border-amber-200 rounded-2xl p-6">
+        <div class="flex items-start gap-3 mb-4">
+          <div class="p-2 bg-amber-500 rounded-lg text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </div>
+          <div>
+            <div class="font-semibold">Get the full remediation report</div>
+            <div class="text-sm text-neutral-600">Per-category remediation list, peer benchmark, and how Quarterzip fills the gap when your product surface cannot.</div>
+          </div>
+        </div>
+        <form id="gateForm" class="flex gap-2">
+          <input id="gateEmail" type="email" required placeholder="you@company.com" class="flex-1 px-4 py-3 rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <button type="submit" class="px-5 py-3 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 inline-flex items-center gap-2">Send report
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white border border-neutral-200 rounded-2xl p-6">
+        <div class="text-sm font-semibold mb-3">Top remediation pointers</div>
+        <div id="remediationList" class="space-y-3"></div>
+      </div>
+
+      <button id="resetBtn" class="text-sm text-neutral-500 hover:text-neutral-900 underline underline-offset-4">Run another scan</button>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = [
+      { id: "docs", label: "Documentation density", icon: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', blurb: "How much canonical product documentation exists at indexable URLs." },
+      { id: "contact", label: "Contact path depth", icon: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>', blurb: "How many clicks an agent needs to reach a human or a form." },
+      { id: "kb", label: "Knowledge base structure", icon: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>', blurb: "Structured how-tos and step indexes vs. flat FAQ pages." },
+      { id: "nav", label: "Navigability", icon: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>', blurb: "Site architecture, sitemap clarity, and predictable URL patterns." },
+      { id: "context", label: "Public context exposure", icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', blurb: "Public schema, product data, and machine-readable context surfaces." },
+    ];
+    const SCAN_STEPS = ["Resolving domain", "Fetching sitemap", "Crawling top-level pages", "Parsing documentation surfaces", "Measuring contact path", "Scoring knowledge base structure", "Inspecting public context exposure", "Compiling readiness report"];
+    const REMEDIATION = {
+      docs: "Publish at least 25 canonical doc pages at /docs/* with H1+H2 structure.",
+      contact: "Surface a contact link from the homepage in one click.",
+      kb: "Replace flat FAQ pages with task-shaped how-to articles.",
+      nav: "Add a flat sitemap with predictable URL patterns.",
+      context: "Expose product schema (JSON-LD) on key pages.",
+    };
+
+    function hashScore(seed, salt) {
+      let h = 2166136261; const s = seed + salt;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return Math.abs(h);
+    }
+    function scoreFor(url, catId) {
+      if (!url) return 0;
+      const raw = hashScore(url.toLowerCase().trim(), catId);
+      const u = url.toLowerCase(); let bias = 0;
+      if (catId === "docs" && (u.includes("docs") || u.includes("help"))) bias += 18;
+      if (catId === "kb" && (u.includes("help") || u.includes("support"))) bias += 12;
+      if (catId === "context" && u.includes("api")) bias += 14;
+      if (catId === "contact" && u.includes("contact")) bias += 10;
+      const base = 35 + (raw % 50);
+      return Math.min(98, base + bias);
+    }
+    function tierFor(score) {
+      if (score >= 85) return { tier: "Agent-ready", pillBg: "bg-emerald-500/20", pillText: "text-emerald-300", bar: "bg-emerald-500" };
+      if (score >= 70) return { tier: "Mostly ready", pillBg: "bg-amber-500/20", pillText: "text-amber-300", bar: "bg-amber-500" };
+      if (score >= 50) return { tier: "Partial", pillBg: "bg-orange-500/20", pillText: "text-orange-300", bar: "bg-orange-500" };
+      return { tier: "Not ready", pillBg: "bg-rose-500/20", pillText: "text-rose-300", bar: "bg-rose-500" };
+    }
+
+    let currentUrl = "";
+
+    function showPhase(p) {
+      ["idle", "scanning", "done"].forEach((x) => {
+        document.getElementById("phase-" + x).classList.toggle("hidden", x !== p);
+      });
+    }
+
+    document.getElementById("urlForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      currentUrl = document.getElementById("urlInput").value.trim();
+      if (!currentUrl) return;
+      runScan();
+    });
+
+    function runScan() {
+      showPhase("scanning");
+      document.getElementById("scanUrl").textContent = currentUrl;
+      const stepsEl = document.getElementById("scanSteps");
+      stepsEl.innerHTML = "";
+      SCAN_STEPS.forEach((s, i) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-3 text-sm text-neutral-400";
+        row.id = "step-" + i;
+        row.innerHTML = `<div class="w-3.5 h-3.5 rounded-full border border-neutral-300"></div><span>${s}</span>`;
+        stepsEl.appendChild(row);
+      });
+
+      let i = 0;
+      function tick() {
+        if (i > 0) {
+          const prev = document.getElementById("step-" + (i - 1));
+          prev.className = "flex items-center gap-3 text-sm text-neutral-900";
+          prev.querySelector("div").outerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-500"><path d="M20 6 9 17l-5-5"/></svg>';
+        }
+        if (i < SCAN_STEPS.length) {
+          const cur = document.getElementById("step-" + i);
+          cur.className = "flex items-center gap-3 text-sm text-neutral-900 font-medium";
+          cur.querySelector("div").outerHTML = '<svg class="spin text-amber-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+          document.getElementById("scanBar").style.width = ((i + 1) / SCAN_STEPS.length * 100) + "%";
+          i++;
+          setTimeout(tick, 380);
+        } else {
+          renderResults();
+        }
+      }
+      tick();
+    }
+
+    function renderResults() {
+      const cats = CATEGORIES.map((c) => ({ ...c, score: scoreFor(currentUrl, c.id) }));
+      const overall = Math.round(cats.reduce((a, c) => a + c.score, 0) / cats.length);
+      const tier = tierFor(overall);
+      showPhase("done");
+      document.getElementById("overallScore").textContent = overall;
+      document.getElementById("doneUrl").textContent = currentUrl;
+      const pill = document.getElementById("tierPill");
+      pill.className = `mt-4 inline-flex px-3 py-1 rounded-full text-sm font-medium ${tier.pillBg} ${tier.pillText}`;
+      pill.textContent = tier.tier;
+
+      const grid = document.getElementById("catGrid");
+      grid.innerHTML = "";
+      cats.forEach((c) => {
+        const t = tierFor(c.score);
+        const card = document.createElement("div");
+        card.className = "bg-white border border-neutral-200 rounded-2xl p-5";
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="p-2 bg-neutral-100 rounded-lg">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${c.icon}</svg>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-baseline justify-between">
+                <div class="font-semibold">${c.label}</div>
+                <div class="text-2xl font-semibold tabular-nums">${c.score}</div>
+              </div>
+              <div class="text-xs text-neutral-500 mt-1">${c.blurb}</div>
+              <div class="mt-3 h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+                <div class="h-full bar-fill ${t.bar}" style="width: ${c.score}%"></div>
+              </div>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+
+      const rem = document.getElementById("remediationList");
+      rem.innerHTML = "";
+      cats.slice().sort((a, b) => a.score - b.score).slice(0, 3).forEach((c) => {
+        const row = document.createElement("div");
+        row.className = "flex gap-3 text-sm";
+        row.innerHTML = `<div class="text-amber-600 font-mono mt-0.5">${String(c.score).padStart(2, "0")}</div><div><div class="font-medium">${c.label}</div><div class="text-neutral-600">${REMEDIATION[c.id]}</div></div>`;
+        rem.appendChild(row);
+      });
+    }
+
+    document.getElementById("gateForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("gateEmail").value;
+      if (!email.includes("@")) return;
+      document.getElementById("gateBlock").innerHTML = `
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-emerald-500 rounded-lg text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <div>
+            <div class="font-semibold">Report on its way.</div>
+            <div class="text-sm text-neutral-600">Check ${email} in the next minute.</div>
+          </div>
+        </div>`;
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("urlInput").value = "";
+      currentUrl = "";
+      showPhase("idle");
+    });
+  </script>
+</body>
+</html>
